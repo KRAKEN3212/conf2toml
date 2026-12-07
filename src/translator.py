@@ -2,11 +2,12 @@
 
 from pathlib import Path
 
-from lark import Lark, Transformer
+from lark import Lark, Transformer, v_args
 from lark.exceptions import (UnexpectedCharacters, UnexpectedInput,
                              UnexpectedToken, VisitError)
 
 from errors import TranslationError
+from evaluator import evaluate
 
 GRAMMAR_FILE = Path(__file__).with_name("grammar.lark")
 PARSER = Lark(GRAMMAR_FILE.read_text(encoding="utf-8"), parser="lalr",
@@ -18,6 +19,8 @@ TERMINAL_NAMES = {
     "NAME": "имя",
     "NUMBER": "число",
     "STRING": "строка",
+    "OP": "операция + - *",
+    "MIN": "min()",
     "$END": "конец текста",
 }
 UNCLOSED = {
@@ -80,7 +83,16 @@ def syntax_error(error, text):
 
 
 class ConfigTransformer(Transformer):
-    """Превращает дерево разбора в значения Python."""
+    """Превращает дерево разбора в значения Python.
+
+    Дерево обходится слева направо, поэтому константа становится
+    доступна сразу после своего объявления и не раньше.
+    """
+
+    def __init__(self):
+        """Начать с пустой таблицы констант."""
+        super().__init__()
+        self.constants = {}
 
     def number(self, items):
         """Восьмеричное число 0o17 -> 15."""
@@ -104,6 +116,19 @@ class ConfigTransformer(Transformer):
                                        name.line, name.column)
             result[str(name)] = value
         return result
+
+    def decl(self, items):
+        """Объявление константы 'имя <- значение'."""
+        name, value = items
+        if str(name) in self.constants:
+            raise TranslationError(f"константа {name} уже объявлена",
+                                   name.line, name.column)
+        self.constants[str(name)] = value
+
+    @v_args(meta=True)
+    def expr(self, meta, items):
+        """Константное выражение $ ... $."""
+        return evaluate(items, self.constants, meta)
 
     def start(self, items):
         """Корневой словарь."""

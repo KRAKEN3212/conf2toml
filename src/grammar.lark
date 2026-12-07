@@ -1,6 +1,8 @@
 // Грамматика учебного конфигурационного языка (вариант 19)
 
-start: dict
+start: decl* dict
+
+decl: NAME "<-" value
 
 dict: "{" (pair ("," pair)* ","?)? "}"
 pair: NAME "=" value
@@ -8,10 +10,20 @@ pair: NAME "=" value
 ?value: NUMBER -> number
       | STRING -> string
       | dict
+      | expr
+
+// постфиксное выражение: $Name 0o1 +$
+expr: "$" operand+ "$"
+?operand: NUMBER -> number
+        | NAME
+        | OP
+        | MIN
 
 NAME: /[_A-Z][_a-zA-Z0-9]*/
 NUMBER: /0[oO][0-7]+/
 STRING: /"[^"]*"/
+OP: "+" | "-" | "*"
+MIN: "min()"
 COMMENT: /\(\*(.|\n)*?\*\)/s
 
 %import common.WS
