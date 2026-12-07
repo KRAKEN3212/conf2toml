@@ -135,6 +135,14 @@ class ConfigTransformer(Transformer):
         return items[-1]
 
 
+def with_context(error, text):
+    """Добавить к ошибке строку исходного текста и указатель на место."""
+    if error.line is not None and not error.context:
+        source_line = text.splitlines()[error.line - 1]
+        error.context = f"{source_line}\n{' ' * (error.column - 1)}^\n"
+    return error
+
+
 def translate(text):
     """Разобрать текст и вернуть корневой словарь."""
     try:
@@ -145,5 +153,5 @@ def translate(text):
         return ConfigTransformer().transform(tree)
     except VisitError as error:
         if isinstance(error.orig_exc, TranslationError):
-            raise error.orig_exc from None
+            raise with_context(error.orig_exc, text) from None
         raise
